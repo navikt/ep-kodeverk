@@ -7,7 +7,6 @@ import io.micrometer.core.instrument.Metrics
 import no.nav.eessi.pensjon.logging.RequestIdOnMDCFilter
 import no.nav.eessi.pensjon.metrics.MetricsHelper
 import no.nav.eessi.pensjon.utils.mapJsonToAny
-import no.nav.eessi.pensjon.utils.toJson
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Autowired
@@ -31,8 +30,8 @@ import java.util.*
 @Component
 @Profile("!excludeKodeverk")
 class KodeverkClient(
-    @Autowired private val kodeVerkHentLandkoder: KodeVerkHentLandkoder, private val postnummerService: PostnummerService)
-{
+    @Autowired private val kodeVerkHentLandkoder: KodeVerkHentLandkoder
+) {
     private val logger = LoggerFactory.getLogger(KodeverkClient::class.java)
 
     fun hentPostSted(postnummer: String?): Postnummer? {
@@ -41,30 +40,15 @@ class KodeverkClient(
             return null
         }
 
-        val postnummerLokalt = postnummerService.finnPoststed(postnummer)
         val postnummerKodeverkAPI = try {
             kodeVerkHentLandkoder.hentPostSted(postnummer)
         } catch (ex: KodeverkException) {
-            if (postnummerLokalt == null) {
-                logger.error("Feil ved henting av poststed fra kodeverk for postnummer $postnummer, og ingen lokal verdi finnes", ex)
-                throw ex
-            }
-            logger.error("Feil ved henting av poststed fra kodeverk for postnummer $postnummer, bruker lokalt poststed $postnummerLokalt", ex)
+            logger.error("Feil ved henting av poststed fra kodeverk for postnummer $postnummer", ex)
             null
         }
 
-        return if (postnummerLokalt == null) {
-            logger.info("Lokalt poststed ikke funnet, bruker kodeverk for postnummer $postnummer")
-            postnummerKodeverkAPI
+        return postnummerKodeverkAPI.also { logger.info("Fant poststed for postnummer $postnummerKodeverkAPI") }
         }
-        else if (postnummerLokalt != postnummerKodeverkAPI?.sted) {
-            logger.error("Forskjell mellom lokalt og kodeverk for postnummer $postnummer: fra fil=$postnummerLokalt, fra kodeverk=${postnummerKodeverkAPI?.sted}")
-            Postnummer(postnummer, postnummerLokalt) // stoler mer på lokalt poststed
-        } else {
-            logger.info("Fant poststed for postnummer $postnummerKodeverkAPI")
-            postnummerKodeverkAPI
-        }
-    }
     fun finnLandkode(landkode: String): String? {
 
         if (landkode.isEmpty() || landkode.length !in 2..3) {
