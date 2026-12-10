@@ -2,13 +2,10 @@ package no.nav.eessi.pensjon.kodeverk
 
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import no.nav.eessi.pensjon.metrics.MetricsHelper
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
-import org.springframework.cache.CacheManager
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager
 import org.springframework.context.annotation.Bean
 import org.springframework.http.HttpEntity
@@ -57,13 +54,8 @@ class KodeVerkHentLandkoderTest {
         }
 
         @Bean
-        fun postnummerService(): PostnummerService {
-            return PostnummerService(MetricsHelper.ForTest())
-        }
-
-        @Bean
         fun kodeverkClient(): KodeverkClient {
-            return KodeverkClient(kodeVerkHentLandkoder(), postnummerService())
+            return KodeverkClient(kodeVerkHentLandkoder())
         }
     }
 }

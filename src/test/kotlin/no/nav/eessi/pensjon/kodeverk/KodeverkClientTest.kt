@@ -72,11 +72,8 @@ class KodeverkClientTest {
         }
 
         @Bean
-        fun postnummerService() = PostnummerService()
-
-        @Bean
         fun kodeverkClient(): KodeverkClient {
-            return KodeverkClient(kodeVerkHentLandkoder = kodeVerkHentLandkoder(), postnummerService = postnummerService())
+            return KodeverkClient(kodeVerkHentLandkoder = kodeVerkHentLandkoder())
         }
     }
 
@@ -152,19 +149,6 @@ class KodeverkClientTest {
     }
 
     @Test
-    fun `hentpostnummer skal velge gammel metode ved feil`() {
-        every { mockrestTemplate.exchange(
-            eq("/api/v1/kodeverk/Postnummer/koder/betydninger?spraak=nb"),
-            any(),
-            any<HttpEntity<Unit>>(),
-            eq(String::class.java)
-        ) }  returns ResponseEntity<String>(kodeverkPostnrResponse.toJson(), HttpStatus.OK)
-
-        val poststed = kodeverkClient.hentPostSted("5786")
-        assertEquals("EIDFJORD", poststed?.sted)
-    }
-
-    @Test
     fun `kodeverk call postnr return poststed`() {
 
         every { mockrestTemplate.exchange(
@@ -180,38 +164,6 @@ class KodeverkClientTest {
     }
 
     @Test
-    fun `hentPostSted faller tilbake til lokalt poststed når kodeverk-kallet feiler`() {
-        kodeverkCacheManager.getCache(KODEVERK_POSTNR_CACHE)?.clear()
-        every { mockrestTemplate.exchange(
-            eq("/api/v1/kodeverk/Postnummer/koder/betydninger?spraak=nb"),
-            any(),
-            any<HttpEntity<Unit>>(),
-            eq(String::class.java)
-        ) } throws org.springframework.web.client.HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR)
-
-        // 3650 finnes i det lokale postnummerregisteret (TINN AUSTBYGD)
-        val poststed = kodeverkClient.hentPostSted("3650")
-
-        assertEquals("TINN AUSTBYGD", poststed?.sted)
-    }
-
-    @Test
-    fun `hentPostSted kaster videre når kodeverk-kallet feiler og postnummer ikke finnes lokalt`() {
-        kodeverkCacheManager.getCache(KODEVERK_POSTNR_CACHE)?.clear()
-        every { mockrestTemplate.exchange(
-            eq("/api/v1/kodeverk/Postnummer/koder/betydninger?spraak=nb"),
-            any(),
-            any<HttpEntity<Unit>>(),
-            eq(String::class.java)
-        ) } throws org.springframework.web.client.HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR)
-
-        // Ukjent/ikke-eksisterende postnummer, finnes ikke lokalt
-        assertThrows<KodeverkException> {
-            kodeverkClient.hentPostSted("00000")
-        }
-    }
-
-    @Test
     fun `hentPostSted returnerer null når postnummer ikke finnes verken lokalt eller i kodeverk`() {
         kodeverkCacheManager.getCache(KODEVERK_POSTNR_CACHE)?.clear()
         every { mockrestTemplate.exchange(
@@ -221,7 +173,6 @@ class KodeverkClientTest {
             eq(String::class.java)
         ) } returns ResponseEntity<String>(kodeverkPostnrResponse.toJson(), HttpStatus.OK)
 
-        // "9999" finnes verken i postnummerregister.txt (lokalt) eller i postnummer.json-fixturen (kodeverk)
         val poststed = kodeverkClient.hentPostSted("9999")
 
         assertEquals(null, poststed)
@@ -242,41 +193,6 @@ class KodeverkClientTest {
         val cacheEntries = cache()
         assertEquals(1, cacheEntries.size)
         assertEquals(POSTNUMMER_REGISTER_KEY, cacheEntries.first().key)
-    }
-
-    @Test
-    fun `hentPostSted kaster KodeverkException når kodeverk svarer med tom body`() {
-        kodeverkCacheManager.getCache(KODEVERK_POSTNR_CACHE)?.clear()
-        every { mockrestTemplate.exchange(
-            eq("/api/v1/kodeverk/Postnummer/koder/betydninger?spraak=nb"),
-            any(),
-            any<HttpEntity<Unit>>(),
-            eq(String::class.java)
-        ) } returns ResponseEntity<String>(null, HttpStatus.OK)
-
-        // Postnummer finnes ikke lokalt, så det tomme kodeverk-svaret kan ikke reddes av lokal fallback
-        val exception = assertThrows<KodeverkException> {
-            kodeverkClient.hentPostSted("9999")
-        }
-        assertEquals("500 INTERNAL_SERVER_ERROR \"Feil ved konvetering av jsondata fra kodeverk\"", exception.message)
-    }
-
-    @Test
-    fun `hentPostSted kaster KodeverkException med fallback-melding når underliggende feil mangler melding`() {
-        kodeverkCacheManager.getCache(KODEVERK_POSTNR_CACHE)?.clear()
-        every { mockrestTemplate.exchange(
-            eq("/api/v1/kodeverk/Postnummer/koder/betydninger?spraak=nb"),
-            any(),
-            any<HttpEntity<Unit>>(),
-            eq(String::class.java)
-        ) } throws IllegalStateException(null as String?)
-
-        // "9999" finnes ikke lokalt, så feilen kan ikke reddes av lokal fallback.
-        // Uten fallback-meldingen ville dette kastet NullPointerException i stedet for KodeverkException (se message!!).
-        val exception = assertThrows<KodeverkException> {
-            kodeverkClient.hentPostSted("9999")
-        }
-        assertEquals("500 INTERNAL_SERVER_ERROR \"Ukjent feil ved kall mot kodeverk\"", exception.message)
     }
 
     @Test
