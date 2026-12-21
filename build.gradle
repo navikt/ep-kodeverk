@@ -1,7 +1,7 @@
 buildscript {
     ext {
         kotlinVersion = '2.5.0'
-        springBootVersion = '4.2.0'
+        springBootVersion = '4.2.1'
         tokenSupportVersion = '7.1.6'
         jacksonModuleKotlinVersion = '2.23.0'
     }
